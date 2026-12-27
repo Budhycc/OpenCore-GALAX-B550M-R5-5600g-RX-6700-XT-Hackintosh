@@ -1,10 +1,10 @@
-# OpenCore EFI — AMD Ryzen 5 5600G + Radeon RX 6700 XT (GALAX B550M) [Branch: `amdvirt`]
+# OpenCore EFI — AMD Ryzen 5 5600G + Radeon RX 6700 XT (GALAX B550M) [Branch: `ryzenhv`]
 
 Konfigurasi OpenCore `1.0.8` untuk menjalankan **macOS Sequoia 15.8.5 (`24H350`)** pada sistem desktop berbasis **AMD Ryzen 5 5600G** dan **AMD Radeon RX 6700 XT**.
 
 > [!WARNING]
-> **Branch Eksperimental (`AMDVirt.kext v0.1.0`)**
-> Branch **`amdvirt`** menyertakan **`AMDVirt.kext`** (dibangun dari [`liamhnam/AMDVirt`](https://github.com/liamhnam/AMDVirt) commit `84c6a49`, status **alpha**) untuk mengaktifkan `Hypervisor.framework` di atas AMD-V (SVM). Uji terlebih dahulu menggunakan **USB EFI cadangan** sebelum memakainya di partisi EFI utama, dan gunakan boot-arg `-amdvirtoff` jika macOS gagal boot.
+> **Branch Eksperimental (`OverlordDev/ryzen-hypervisor.framework` — `RyzenHV.kext v0.7.8`)**
+> Branch **`ryzenhv`** menyertakan **`RyzenHV.kext v0.7.8`** (dari [`OverlordDev/ryzen-hypervisor.framework`](https://github.com/OverlordDev/ryzen-hypervisor.framework)) dalam mode **native** (`rhv_hv=1`) untuk mengaktifkan `Hypervisor.framework` di atas AMD-V (SVM). Uji terlebih dahulu menggunakan **USB EFI cadangan** sebelum memakainya di partisi EFI utama, dan gunakan boot-arg `-rhv_off` jika macOS gagal boot.
 
 > [!IMPORTANT]
 > **Status Sleep Mode — Tidak Diuji (Cacat Hardware/Motherboard)**
@@ -27,7 +27,7 @@ Konfigurasi OpenCore `1.0.8` untuk menjalankan **macOS Sequoia 15.8.5 (`24H350`)
 | **USB Controllers** | `PTXH` (14 port chipset) + `XHC0` & `XHC1` (CPU) | Berjalan Normal | Dipetakan via `UTBMap.kext v1.1` + `USBToolBox.kext v1.2.0` (`XhciPortLimit = False`) |
 | **Sensor & Power CPU** | AMD Ryzen CPU Power & Temp / GPU Temp | Berjalan Normal | `AMDRyzenCPUPowerManagement.kext v0.7.2` + `SMCAMDProcessor.kext v1.0.1` + `SMCRadeonSensors.kext v2.4.0` (`TC0*`, `TG0*`) |
 | **SSD macOS** | RX7 2.5" SATA 256 GB (`disk1`) | Berjalan Normal + TRIM Aktif | `ThirdPartyDrives = True` + NVRAM `EnableTRIM = <01000000>` (`TRIM Support: Yes`) |
-| **Virtualisasi (VM)** | AMD-V / SVM (`Ryzen 5 5600G`) | Eksperimental (`AMDVirt.kext`) | Memakai `AMDVirt.kext v0.1.0` (`liamhnam/AMDVirt`, commit `84c6a49`); wajib aktifkan **SVM Mode** di BIOS, target `kern.hv_support: 1` *(belum diuji boot di mesin ini)* |
+| **Virtualisasi (VM)** | AMD-V / SVM (`Ryzen 5 5600G`) | Eksperimental (`RyzenHV.kext`) | Memakai `RyzenHV.kext v0.7.8` (`OverlordDev/ryzen-hypervisor.framework`) mode native (`rhv_hv=1`); wajib aktifkan **SVM Mode** di BIOS *(belum diuji boot di mesin ini)* |
 | **Sleep / Wake** | Manajemen Daya Tidur | **Tidak Diuji** | Tidak dites karena cacat fitur *sleep* bawaan motherboard GALAX B550M (bermasalah juga di Windows) |
 
 ---
@@ -80,7 +80,6 @@ EFI/
     │   └── ResetNvramEntry.efi
     ├── Kexts/
     │   ├── AMDRyzenCPUPowerManagement.kext (0.7.2)
-    │   ├── AMDVirt.kext (0.1.0)  # (Branch amdvirt: Hypervisor.framework via SVM)
     │   ├── AirportItlwm.kext (2.4.0)
     │   ├── AppleALC.kext (1.9.8)
     │   ├── AppleMCEReporterDisabler.kext (1.2)
@@ -92,6 +91,7 @@ EFI/
     │   ├── NootRX.kext (1.0.0)
     │   ├── RealtekRTL8111.kext (3.0.0)
     │   ├── RestrictEvents.kext (1.1.6)
+    │   ├── RyzenHV.kext (0.7.8)  # (Branch ryzenhv: Hypervisor.framework via SVM)
     │   ├── SMCAMDProcessor.kext (1.0.1)
     │   ├── SMCRadeonSensors.kext (2.4.0)
     │   ├── USBToolBox.kext (1.2.0)
@@ -123,24 +123,26 @@ Untuk menjaga repository tetap aman, mudah di-debug, dan bersih dari serial SMBI
 - **Booter Quirks:** `EnableWriteUnprotector = True`, `DevirtualiseMmio = False`, `RebuildAppleMemoryMap = False`, `SetupVirtualMap = False`, `SyncRuntimePermissions = False`, `ResizeAppleGpuBars = -1`.
 - **Kernel Quirks:** `DummyPowerManagement = True`, `ExtendBTFeatureFlags = True`, `PanicNoKextDump = True`, `PowerTimeoutKernelPanic = True`, `ProvideCurrentCpuInfo = True`, `ThirdPartyDrives = True`, `XhciPortLimit = False`.
 - **Security:** `AllowSetDefault = True`, `ExposeSensitiveData = 14` (`0x0E`), `SecureBootModel = Disabled`, `Vault = Optional`.
-- **NVRAM (`4D1FDA02-...` & `7C436110-...`):** `acpi-cpu-frequency = 3900000000` (tidak masuk `NVRAM -> Delete` agar tersimpan persisten), `revcpuname = AMD Ryzen 5 5600G`, `EnableTRIM = <01000000>`, `npci=0x3000`, `alcid=11`, `revcpu=1`, `itlwm_cc=ID`, `csr-active-config = <00000000>`, `prev-lang:kbd = en-US:0`.
+- **NVRAM (`4D1FDA02-...` & `7C436110-...`):** `acpi-cpu-frequency = 3900000000` (tidak masuk `NVRAM -> Delete` agar tersimpan persisten), `revcpuname = AMD Ryzen 5 5600G`, `EnableTRIM = <01000000>`, `npci=0x3000`, `alcid=11`, `revcpu=1`, `itlwm_cc=ID`, `csr-active-config = <00000000>`, `prev-lang:kbd = en-US:0`. Khusus branch `ryzenhv`, `boot-args` juga menyertakan `rhv_enable_svm=1 rhv_allow_users=1 amfi_get_out_of_my_way=0x1 rhv_hv=1`.
 
 ---
 
 ## 6. Known Issues & Workaround
 
-### 1. Virtualisasi Hardware AMD-V / SVM (`liamhnam/AMDVirt`)
-- **Latar Belakang Known Issue:** Secara bawaan (`branch main`), `Apple Hypervisor.framework` dan `Virtualization.framework` di macOS x86 hanya mendukung **Intel VT-x (`VMX`)**, sehingga pada CPU AMD Ryzen `sysctl kern.hv_support` bernilai `0` dan aplikasi seperti Docker Desktop, Lima (`vz`), dan UTM (Apple Virtualization) tidak dapat berjalan dengan akselerasi hardware.
-- **Konfigurasi di Branch `amdvirt` Ini:**
-  - Menyertakan **`AMDVirt.kext v0.1.0`** (`com.liamhnam.AMDVirt`, dibuild dari `liamhnam/AMDVirt` commit `84c6a49`, seluruh 8 unit test dan verifikasi 401 simbol kernel SDK lolos saat build) yang diaktifkan di `EFI/OC/config.plist -> Kernel -> Add`.
+### 1. Virtualisasi Hardware AMD-V / SVM (`OverlordDev/ryzen-hypervisor.framework`)
+- **Latar Belakang Known Issue:** Secara bawaan (`branch main`), `Apple Hypervisor.framework` dan `Virtualization.framework` di macOS x86 hanya mendukung **Intel VT-x (`VMX`)**, sehingga `sysctl kern.hv_support` bernilai `0` pada CPU AMD Ryzen.
+- **Konfigurasi di Branch `ryzenhv` Ini:**
+  - Menyertakan **`RyzenHV.kext v0.7.8`** (`com.overlorddev.RyzenHV`) di `EFI/OC/config.plist -> Kernel -> Add` beserta boot-args mode native (`rhv_enable_svm=1 rhv_allow_users=1 amfi_get_out_of_my_way=0x1 rhv_hv=1`).
   - **Syarat BIOS:** Pastikan **SVM Mode** di BIOS GALAX B550M dalam keadaan **Enabled**.
-  - **Verifikasi setelah boot:**
-    - `kmutil showloaded | grep AMDVirt` → `com.liamhnam.AMDVirt` termuat
-    - `sysctl kern.hv_support` → `1`
-  - **Batasan & Troubleshooting (`AMDVirt` alpha):**
-    - Kompatibel dengan Docker Desktop, Lima (`vz`), dan UTM/QEMU (Linux; Windows QEMU masih eksperimental). Parallels Desktop dan VMware Fusion **tetap tidak didukung** karena membutuhkan CPU Intel.
-    - Guest yang me-reboot sendiri bisa hang di firmware (lakukan Stop lalu Start VM); guest Linux dapat menandai TSC tidak stabil dan jatuh ke HPET (Docker Desktop aman karena memakai `tsc=reliable`).
-    - Jika gagal boot/panic: boot dari EFI tanpa `AMDVirt` (branch `main`), atau tambahkan `-amdvirtoff` ke `boot-args`.
+  - **Langkah Pendamping di macOS (dari arsip rilis `ryzenhv-0.7.8-macos-x86_64.tar.gz`):**
+    - `kern.hv_support` kembali ke `0` setiap habis reboot; aktifkan via `./bin/rhv-info hv sysctl 1` atau pasang launchd autostart dengan `./rhv autostart install` (verifikasi akhir: `./rhv doctor`).
+    - **Docker Desktop:** Gunakan build Intel `4.97.0` (`./rhv docker-desktop get` lalu `./rhv docker-desktop`) dengan engine HyperKit.
+    - **Parallels Desktop:** Diuji pengembang pada `26.5.0` (build `57613`), jalankan `./rhv parallels native` dan `./rhv parallels fix-vms` (matikan akselerasi 3D bila crash).
+    - **VirtualBox 7.x:** Diuji pengembang pada `7.2.22` (centang *Skip Unattended Installation*, VirtualBox 6.x tidak didukung karena `VERR_SVM_IN_USE`).
+    - **QEMU:** Mendukung `-accel hvf` untuk guest Linux.
+  - **Catatan Keamanan & Troubleshooting:**
+    - `amfi_get_out_of_my_way=0x1` dan `rhv_allow_users=1` melonggarkan pengecekan AMFI serta mengizinkan proses user lokal membuat VM (jangan dipakai jika menjalankan kode lokal tidak tepercaya).
+    - Jika macOS gagal boot/panic: boot dari EFI tanpa `RyzenHV` (`main`), atau tambahkan `-rhv_off` ke `boot-args`.
 
 ### 2. Sleep Mode (Cacat Hardware Motherboard)
 - Mode *Sleep* tidak diuji dan tidak disarankan pada setup ini karena motherboard **GALAX B550M** memiliki cacat fitur *sleep* yang juga bermasalah di Windows.
@@ -180,18 +182,4 @@ Untuk menjaga repository tetap aman, mudah di-debug, dan bersih dari serial SMBI
 - **[USBToolBox](https://github.com/USBToolBox/kext)** — `USBToolBox` & pemetaan port USB (`UTBMap`)
 - **[CorpNewt](https://github.com/corpnewt/SSDTTime)** — `SSDTTime` (`SSDT-EC`, `SSDT-HPET`, `SSDT-USBX`, dan IRQ patches)
 - **[Mieze](https://github.com/Mieze/RTL8111_driver_for_OS_X)** — `RealtekRTL8111` Ethernet driver
-- **[liamhnam](https://github.com/liamhnam/AMDVirt)** & **[OverlordDev](https://github.com/OverlordDev/ryzen-hypervisor.framework)** — `AMDVirt` & core translasi SVM untuk `Hypervisor.framework` pada AMD Ryzen (aktif di branch `amdvirt`)
-
----
-
-## 9. Credits
-- **[Acidanthera](https://github.com/acidanthera)** — OpenCore, `Lilu`, `VirtualSMC`, `AppleALC`, `RestrictEvents`, `NVMeFix`, `BrcmPatchRAM` (`BlueToolFixup`), `AppleMCEReporterDisabler`, `OcBinaryData`
-- **[Dortania](https://dortania.github.io/)** — Panduan OpenCore Desktop & `SSDT-CPUR`
-- **[AMD-OSX](https://github.com/AMD-OSX/AMD_Vanilla)** — Patch kernel `AMD_Vanilla` untuk prosesor AMD Ryzen
-- **[ChefKissInc](https://chefkiss.dev/)** — `NootRX` (dukungan Navi 22 / RX 6700 XT) & `SMCRadeonSensors`
-- **[OpenIntelWireless](https://github.com/OpenIntelWireless)** & **[laobamac](https://github.com/laobamac/itlwm)** — `AirportItlwm` (target macOS Sequoia), `itlwm`, `IntelBluetoothFirmware`, `IntelBTPatcher`, & `HeliPort`
-- **[trulyspinach](https://github.com/trulyspinach/SMCAMDProcessor)** — `AMDRyzenCPUPowerManagement`, `SMCAMDProcessor`, & AMD Power Gadget/Tool
-- **[USBToolBox](https://github.com/USBToolBox/kext)** — `USBToolBox` & pemetaan port USB (`UTBMap`)
-- **[CorpNewt](https://github.com/corpnewt/SSDTTime)** — `SSDTTime` (`SSDT-EC`, `SSDT-HPET`, `SSDT-USBX`, dan IRQ patches)
-- **[Mieze](https://github.com/Mieze/RTL8111_driver_for_OS_X)** — `RealtekRTL8111` Ethernet driver
-- **[liamhnam](https://github.com/liamhnam/AMDVirt)** & **[OverlordDev](https://github.com/OverlordDev/ryzen-hypervisor.framework)** — `AMDVirt` & core translasi SVM untuk `Hypervisor.framework` pada AMD Ryzen (aktif di branch `amdvirt`)
+- **[OverlordDev](https://github.com/OverlordDev/ryzen-hypervisor.framework)** & **[liamhnam](https://github.com/liamhnam/AMDVirt)** — `RyzenHV` (`ryzen-hypervisor.framework`, aktif di branch `ryzenhv`) & `AMDVirt` (aktif di branch `amdvirt`)
