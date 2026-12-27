@@ -156,3 +156,17 @@ Untuk menjaga repository tetap aman, mudah di-debug, dan bersih dari serial SMBI
 1. Generate SMBIOS `MacPro7,1` baru (`SystemSerialNumber`, `MLB`, `SystemUUID`, dan `ROM`) menggunakan GenSMBIOS sebelum boot atau sebelum login layanan Apple.
 2. Validasi perubahan `config.plist` dengan `ocvalidate`.
 3. Jika hendak melakukan instalasi bersih atau debugging awal, biarkan `ShowPicker = True` dan flag `-v` tetap aktif hingga sistem stabil.
+
+---
+
+## 9. Credits
+- **[Acidanthera](https://github.com/acidanthera)** — OpenCore, `Lilu`, `VirtualSMC`, `AppleALC`, `RestrictEvents`, `NVMeFix`, `BrcmPatchRAM` (`BlueToolFixup`), `AppleMCEReporterDisabler`, `OcBinaryData`
+- **[Dortania](https://dortania.github.io/)** — Panduan OpenCore Desktop & `SSDT-CPUR`
+- **[AMD-OSX](https://github.com/AMD-OSX/AMD_Vanilla)** — Patch kernel `AMD_Vanilla` untuk prosesor AMD Ryzen
+- **[ChefKissInc](https://chefkiss.dev/)** — `NootRX` (dukungan Navi 22 / RX 6700 XT) & `SMCRadeonSensors`
+- **[OpenIntelWireless](https://github.com/OpenIntelWireless)** & **[laobamac](https://github.com/laobamac/itlwm)** — `AirportItlwm` (target macOS Sequoia), `itlwm`, `IntelBluetoothFirmware`, `IntelBTPatcher`, & `HeliPort`
+- **[trulyspinach](https://github.com/trulyspinach/SMCAMDProcessor)** — `AMDRyzenCPUPowerManagement`, `SMCAMDProcessor`, & AMD Power Gadget/Tool
+- **[USBToolBox](https://github.com/USBToolBox/kext)** — `USBToolBox` & pemetaan port USB (`UTBMap`)
+- **[CorpNewt](https://github.com/corpnewt/SSDTTime)** — `SSDTTime` (`SSDT-EC`, `SSDT-HPET`, `SSDT-USBX`, dan IRQ patches)
+- **[Mieze](https://github.com/Mieze/RTL8111_driver_for_OS_X)** — `RealtekRTL8111` Ethernet driver
+- **[liamhnam](https://github.com/liamhnam/AMDVirt)** & **[OverlordDev](https://github.com/OverlordDev/ryzen-hypervisor.framework)** — `AMDVirt` & core translasi SVM untuk `Hypervisor.framework` pada AMD Ryzen (aktif di branch `amdvirt`)
