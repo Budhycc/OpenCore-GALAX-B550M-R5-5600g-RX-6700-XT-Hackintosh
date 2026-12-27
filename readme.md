@@ -23,6 +23,7 @@ Konfigurasi OpenCore `1.0.8` untuk menjalankan **macOS Sequoia 15.8.5 (`24H350`)
 | **USB Controllers** | `PTXH` (14 port chipset) + `XHC0` & `XHC1` (CPU) | Berjalan Normal | Dipetakan via `UTBMap.kext v1.1` + `USBToolBox.kext v1.2.0` (`XhciPortLimit = False`) |
 | **Sensor & Power CPU** | AMD Ryzen CPU Power & Temp / GPU Temp | Berjalan Normal | `AMDRyzenCPUPowerManagement.kext v0.7.2` + `SMCAMDProcessor.kext v1.0.1` + `SMCRadeonSensors.kext v2.4.0` (`TC0*`, `TG0*`) |
 | **SSD macOS** | RX7 2.5" SATA 256 GB (`disk1`) | Berjalan Normal + TRIM Aktif | `ThirdPartyDrives = True` + NVRAM `EnableTRIM = <01000000>` (`TRIM Support: Yes`) |
+| **Virtualisasi (VM)** | AMD-V / SVM (`Ryzen 5 5600G`) | **Tidak Aktif (`kern.hv_support: 0`)** | Apple `Hypervisor.framework` hanya mendukung Intel VT-x (`VMX`); lihat bagian *Known Issues* & branch `amdvirt` |
 | **Sleep / Wake** | Manajemen Daya Tidur | **Tidak Diuji** | Tidak dites karena cacat fitur *sleep* bawaan motherboard GALAX B550M (bermasalah juga di Windows) |
 
 ---
@@ -121,7 +122,28 @@ Untuk menjaga repository tetap aman, mudah di-debug, dan bersih dari serial SMBI
 
 ---
 
-## 6. Catatan Kesiapan macOS Tahoe (`macOS 26` / `Darwin 25.x`)
+## 6. Known Issues & Workaround
+
+### 1. Virtualisasi Hardware AMD-V / SVM (`kern.hv_support: 0`)
+- **Penyebab:** `Apple Hypervisor.framework` dan `Virtualization.framework` di macOS x86 hanya mendukung instruksi **Intel VT-x (`VMX`)**, sedangkan CPU AMD Ryzen 5 5600G memakai **AMD-V (`SVM`)** sehingga `sysctl kern.hv_support` bernilai `0` (bahkan jika *SVM Mode* sudah aktif di BIOS).
+- **Dampak:** Aplikasi yang bergantung pada `Hypervisor.framework` (Docker Desktop, OrbStack, Lima `vz`, UTM mode *Apple Virtualization*, VMware Fusion, Parallels Desktop, Android Emulator) tidak mendapatkan akselerasi hardware secara bawaan di branch `main`.
+- **Workaround:**
+  - **Opsi aman (tanpa kext eksperimental):** Gunakan **Colima / Lima + QEMU (`TCG`)** atau **UTM** mode emulasi software, atau jalankan VM/Docker/WSL2 di **Windows** dual-boot agar memakai AMD-V native.
+  - **Opsi akselerasi hardware eksperimental (`branch amdvirt`):** Tersedia konfigurasi terpisah pada branch **`amdvirt`** yang menyertakan **`AMDVirt.kext`** (`liamhnam/AMDVirt`, alpha) untuk menjembatani AMD-V (SVM) ke `Hypervisor.framework` di macOS Sequoia (`kern.hv_support: 1`). Wajib diuji lewat USB EFI cadangan terlebih dahulu.
+
+### 2. Sleep Mode (Cacat Hardware Motherboard)
+- Mode *Sleep* tidak diuji dan tidak disarankan pada setup ini karena motherboard **GALAX B550M** memiliki cacat fitur *sleep* yang juga bermasalah di Windows.
+
+### 3. RX 6700 XT (Navi 22 / `NootRX`) & Akselerasi Media/GPU
+- **VDA vs VideoToolbox:** API lawas `VDADecoder` (`-12473`) tidak aktif, tetapi **VideoToolbox** H.264 dan HEVC (decode & hardware encode) berjalan penuh; **VP9** dan **AV1** selalu memakai decode CPU karena driver `AMDRadeonX6000` macOS tidak mengekspos keduanya.
+- **FairPlay DRM & MoltenVK:** Konten FairPlay di Safari umumnya *black screen*/crash di Navi 22 (gunakan Chrome/Chromium untuk streaming software DRM; perhatikan kemungkinan artefak hijau/pink saat DRM berjalan di background), dan beban shader berat Vulkan → Metal (MoltenVK, misalnya di emulator `rpcs3`) dapat memicu `GPU Reset`.
+
+### 4. Jam Windows Dual-Boot Selisih 8 Jam
+- macOS menyimpan jam BIOS sebagai UTC sedangkan Windows default membaca sebagai Local Time (`Asia/Makassar` / `+08:00`). Jalankan [fix-windows-utc-time.bat](fix-windows-utc-time.bat) sebagai Administrator di Windows untuk menyetel `RealTimeIsUniversal = 1`.
+
+---
+
+## 7. Catatan Kesiapan macOS Tahoe (`macOS 26` / `Darwin 25.x`)
 
 - **Komponen yang sudah mendukung Darwin 25.x:** OpenCore `1.0.8`, `Lilu.kext v1.7.2`, dan patch kernel AMD Vanilla di `config.plist` (`MaxKernel = 25.99.99`).
 - **Keterbatasan di Tahoe:**
@@ -130,7 +152,7 @@ Untuk menjaga repository tetap aman, mudah di-debug, dan bersih dari serial SMBI
 
 ---
 
-## 7. Checklist Sebelum Memakai Config Repo
+## 8. Checklist Sebelum Memakai Config Repo
 1. Generate SMBIOS `MacPro7,1` baru (`SystemSerialNumber`, `MLB`, `SystemUUID`, dan `ROM`) menggunakan GenSMBIOS sebelum boot atau sebelum login layanan Apple.
 2. Validasi perubahan `config.plist` dengan `ocvalidate`.
 3. Jika hendak melakukan instalasi bersih atau debugging awal, biarkan `ShowPicker = True` dan flag `-v` tetap aktif hingga sistem stabil.
