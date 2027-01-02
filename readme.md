@@ -2,10 +2,6 @@
 
 Konfigurasi OpenCore `1.0.8` untuk menjalankan **macOS Sequoia 15.8.5 (`24H350`)** pada sistem desktop berbasis **AMD Ryzen 5 5600G** dan **AMD Radeon RX 6700 XT**.
 
-> [!IMPORTANT]
-> **Status Sleep Mode — Tidak Diuji (Cacat Hardware/Motherboard)**
-> Mode *Sleep* pada konfigurasi macOS ini **tidak diuji dan tidak didukung**, karena motherboard **GALAX B550M** pada mesin ini sudah memiliki cacat/masalah pada fitur *sleep* bahkan saat dijalankan di sistem operasi Windows. Disarankan menonaktifkan *auto-sleep* di System Settings macOS dan melakukan *Shut Down* bila tidak digunakan.
-
 ### Ringkasan Branch Repository
 
 | Branch | Fokus Konfigurasi | Virtualisasi (`Hypervisor.framework`) | Target Penggunaan |
@@ -21,7 +17,7 @@ Konfigurasi OpenCore `1.0.8` untuk menjalankan **macOS Sequoia 15.8.5 (`24H350`)
 | Komponen | Detail | Status di macOS Sequoia 15.8.5 | Catatan Konfigurasi |
 | :--- | :--- | :--- | :--- |
 | **CPU** | AMD Ryzen 5 5600G (6-Core / 12-Thread, Family `19h`, `3,9 GHz` base) | Berjalan Normal | `ProvideCurrentCpuInfo = True`, `ProcessorType = 1537`, `acpi-cpu-frequency = 3900000000` (`3,9 GHz`), `revcpuname = AMD Ryzen 5 5600G` |
-| **Motherboard** | GALAX B550M (BIOS `5.17`) | Berjalan Normal | `ExposeSensitiveData = 14` (`0x0E`) untuk info board di AMD Power Tool; **Sleep tidak diuji** |
+| **Motherboard** | GALAX B550M (BIOS `5.17`) | Berjalan Normal | `ExposeSensitiveData = 14` (`0x0E`) untuk info board di AMD Power Tool |
 | **GPU Diskret** | AMD Radeon RX 6700 XT (12 GB) | Akselerasi Penuh | `NootRX.kext v1.0.0`, `SMCRadeonSensors.kext v2.4.0`, `ResizeAppleGpuBars = 0`, `ResizeGpuBars = -1` (support Above 4G & ReBAR/SAM ON) |
 | **iGPU** | AMD Radeon Graphics (Cezanne) | Dinonaktifkan di macOS | Tidak digunakan sebagai display utama |
 | **Audio Onboard** | Realtek ALC662 (`AZAL` → `HDEF`) | Berjalan Normal | `AppleALC.kext v1.9.8` + `alcid=11` + ACPI patch `AZAL -> HDEF` (*Built-in Output/Digital Output/Mic/Line Input* + HDMI audio) |
@@ -32,7 +28,7 @@ Konfigurasi OpenCore `1.0.8` untuk menjalankan **macOS Sequoia 15.8.5 (`24H350`)
 | **Sensor & Power CPU** | AMD Ryzen CPU Power & Temp / GPU Temp | Berjalan Normal | `AMDRyzenCPUPowerManagement.kext v0.7.2` + `SMCAMDProcessor.kext v1.0.1` + `SMCRadeonSensors.kext v2.4.0` (`TC0*`, `TG0*`) |
 | **SSD macOS** | RX7 2.5" SATA 256 GB (`disk1`) | Berjalan Normal + TRIM Aktif | `ThirdPartyDrives = True` + NVRAM `EnableTRIM = <01000000>` (`TRIM Support: Yes`) |
 | **Virtualisasi (VM)** | AMD-V / SVM (`Ryzen 5 5600G`) | **Tidak Aktif (`kern.hv_support: 0`)** | Apple `Hypervisor.framework` hanya mendukung Intel VT-x (`VMX`); lihat *Known Issues* atau branch `amdvirt` / `ryzenhv` |
-| **Sleep / Wake** | Manajemen Daya Tidur | **Tidak Diuji** | Tidak dites karena cacat fitur *sleep* bawaan motherboard GALAX B550M (bermasalah juga di Windows) |
+| **Sleep / Wake** | Manajemen Daya Tidur | **Half-Working** | S3 masuk & wake tanpa restart/panic, tapi masih auto-wake ~1–2 dtk (`Wake reason: ?`); lihat *Known Issues* |
 
 ---
 
@@ -40,10 +36,10 @@ Konfigurasi OpenCore `1.0.8` untuk menjalankan **macOS Sequoia 15.8.5 (`24H350`)
 
 ### Jalur ACPI & PCIe Utama
 - **Audio Onboard (`HDEF`):** `PciRoot(0x0)/Pci(0x8,0x1)/Pci(0x0,0x6)` (semula `AZAL`, di-rename lewat `ACPI -> Patch`).
-- **Embedded Controller & RTC/IRQ:** Menggunakan `SSDT-EC.aml` dan patch IRQ HPET/PIC/TMR/RTC0 (`SSDT-HPET.aml`) serta `SSDT-CPUR.aml` + `SSDT-USBX.aml`.
+- **Embedded Controller, RTC/IRQ, & Sleep:** Menggunakan `SSDT-EC.aml`, patch IRQ HPET/PIC/TMR/RTC0 (`SSDT-HPET.aml`), `SSDT-CPUR.aml`, `SSDT-USBX.aml`, serta `SSDT-SLEEP.aml` + 14 patch ACPI (`GPRW`/`_PRW`, `_GPE._Lxx`, `_PTS→ZPTS`) dan `ResetHwSig = True`.
 
 ### USB Mapping (`UTBMap.kext v1.1`)
-- **`PTXH` (Chipset USB 14-port):** Semua port aktif dipetakan; **Bluetooth Intel (`8087:0A2A`)** terpasang di `HS03` dengan `UsbConnector = 255` (Internal) agar fitur kontinuitas dan manajemen daya Bluetooth berjalan semestinya.
+- **`PTXH` (Chipset USB 14-port):** Semua port aktif dipetakan; **Bluetooth Intel (`8087:0A2A`)** (`HS03`) dan **ARGB LED Controller** (`HS09`) diset ke `UsbConnector = 255` (Internal).
 - **`XHC0` & `XHC1` (Controller CPU):** Susunan HS/SS yang tertukar sudah diperbaiki (`HS01=1`, `HS02=2`, `SS01=5`, `SS02=6`) sehingga port USB 3 belakang/depan terbaca penuh baik di kecepatan USB 2.0 maupun USB 3.x.
 
 ---
@@ -75,6 +71,7 @@ EFI/
     │   ├── SSDT-CPUR.aml
     │   ├── SSDT-EC.aml
     │   ├── SSDT-HPET.aml
+    │   ├── SSDT-SLEEP.aml
     │   └── SSDT-USBX.aml
     ├── Drivers/
     │   ├── AudioDxe.efi          # (Disabled di repo; aktif di SSD harian)
@@ -122,11 +119,12 @@ Untuk menjaga repository tetap aman, mudah di-debug, dan bersih dari serial SMBI
 | **`DmgLoading`** | `Signed` | `Any` |
 
 ### Pengaturan Inti yang Disamakan di Keduanya
-- **ACPI Patches (`Enabled = True`):** `HPET _STA to XSTA`, `HPET _CRS to XCRS`, `PIC IRQ 2`, `TMR IRQ 0`, `RTC0 IRQ 8`, dan `Rename AZAL to HDEF`.
+- **ACPI Patches (`Enabled = True`, total 20):** 6 patch dasar (`HPET _STA/XSTA`, `HPET _CRS/XCRS`, `PIC IRQ 2`, `TMR IRQ 0`, `RTC0 IRQ 8`, `AZAL -> HDEF`) + 14 patch sleep/wake (`Method(GPRW,2) -> XPRW`, `PTXH/PT20/PT24/PT26/PT27/PT28/PT29._PRW -> XPRW`, `SWUS/SWDS._PRW -> XPRW` pada `ArticDGP`, `_GPE._L02/_L08/_L0D/_L14 -> XLxx`, dan `_PTS(1) -> ZPTS`).
+- **ACPI Quirks:** `ResetHwSig = True`, `ResetLogoStatus = True`.
 - **Booter Quirks:** `EnableWriteUnprotector = True`, `DevirtualiseMmio = False`, `RebuildAppleMemoryMap = False`, `SetupVirtualMap = False`, `SyncRuntimePermissions = False`, **`ResizeAppleGpuBars = 0`** *(support Above 4G Decoding + ReBAR/SAM ON di BIOS; `UEFI -> Quirks -> ResizeGpuBars = -1`)* .
 - **Kernel Quirks:** `DummyPowerManagement = True`, `ExtendBTFeatureFlags = True`, `PanicNoKextDump = True`, `PowerTimeoutKernelPanic = True`, `ProvideCurrentCpuInfo = True`, `ThirdPartyDrives = True`, `XhciPortLimit = False`.
 - **Security:** `AllowSetDefault = True`, `ExposeSensitiveData = 14` (`0x0E`), `SecureBootModel = Disabled`, `Vault = Optional`.
-- **NVRAM (`4D1FDA02-...` & `7C436110-...`):** `acpi-cpu-frequency = 3900000000` (tidak masuk `NVRAM -> Delete` agar tersimpan persisten), `revcpuname = AMD Ryzen 5 5600G`, `EnableTRIM = <01000000>`, `alcid=11`, `revcpu=1`, `itlwm_cc=ID`, `csr-active-config = <00000000>`, `prev-lang:kbd = en-US:0` *(`npci=0x3000` dihapus agar tidak bentrok dengan `Above 4G Decoding = Enabled`)* .
+- **NVRAM (`4D1FDA02-...` & `7C436110-...`):** `acpi-cpu-frequency = 3900000000` (tidak masuk `NVRAM -> Delete` agar tersimpan persisten), `revcpuname = AMD Ryzen 5 5600G`, `EnableTRIM = <01000000>`, `swd_panic=1`, `alcid=11`, `revcpu=1`, `itlwm_cc=ID`, `csr-active-config = <00000000>`, `prev-lang:kbd = en-US:0` *(`npci=0x3000` dihapus agar tidak bentrok dengan `Above 4G Decoding = Enabled`)* .
 
 ---
 
@@ -142,8 +140,15 @@ Untuk menjaga repository tetap aman, mudah di-debug, dan bersih dari serial SMBI
     - **`branch ryzenhv`:** Menyertakan `RyzenHV.kext v0.7.8` (`OverlordDev/ryzen-hypervisor.framework`, eksperimental mode native `rhv_hv=1`) untuk Docker Desktop `4.97.0`, Parallels Desktop `26.5.0`, VirtualBox `7.x`, dan QEMU `-accel hvf`.
     - Wajib uji kedua branch eksperimental lewat **USB EFI cadangan** terlebih dahulu sebelum dipakai di SSD harian.
 
-### 2. Sleep Mode (Cacat Hardware Motherboard)
-- Mode *Sleep* tidak diuji dan tidak disarankan pada setup ini karena motherboard **GALAX B550M** memiliki cacat fitur *sleep* yang juga bermasalah di Windows.
+### 2. Sleep Mode — Half-Working (`SSDT-SLEEP.aml`)
+- **Status Saat Ini (*Half-Working*):** PC berhasil masuk state S3 (`ACPI SLEEP`) dan bangun kembali ke macOS **tanpa restart maupun panic**, dan `PMRD` sudah tidak mencatat wake event dari `PTXH` (`0xe00002e9` / `save state failed` juga hilang). Namun PC masih **auto-wake dalam ~1–2 detik** setelah masuk S3 (`Wake reason: ?`), sehingga belum bisa tidur lama.
+- **Perbaikan yang Sudah Diterapkan:**
+  - `ACPI -> Quirks -> ResetHwSig = True` (mengatasi restart saat transisi S3).
+  - `SSDT-SLEEP.aml` + 14 patch ACPI (`GPRW`/`_PRW` → `XPRW`, `_GPE._L02/_L08/_L0D/_L14` → `XLxx`, dan `_PTS` → `ZPTS` untuk membersihkan `PME_En`/`PME_Status` pada `PTXH` saat Darwin S3; Windows/Linux tetap memakai metode asli).
+  - `UTBMap.kext`: `PTXH -> HS09` (ARGB LED Controller) diset ke `UsbConnector = 255` (Internal), bersama `HS03` (Intel Bluetooth `255`).
+- **Workaround / Uji Lanjutan:**
+  - Untuk harian sementara agar tidak loop sleep-wake, set `sudo pmset -a powernap 0 womp 0 hibernatemode 0 sleep 0` dan gunakan *Shut Down* bila tidak dipakai.
+  - Untuk troubleshooting lanjutan hardware/BIOS: cabut sementara dongle USB eksternal/kabel LAN lalu uji Sleep, dan cek BIOS (`ErP Ready = Enabled`, `Wake on USB/LAN/PCIe = Disabled`, `AMD fTPM = Disabled`).
 
 ### 3. RX 6700 XT (Navi 22 / `NootRX`) & Akselerasi Media/GPU
 - **VDA vs VideoToolbox:** API lawas `VDADecoder` (`-12473`) tidak aktif, tetapi **VideoToolbox** H.264 dan HEVC (decode & hardware encode) berjalan penuh; **VP9** dan **AV1** selalu memakai decode CPU karena driver `AMDRadeonX6000` macOS tidak mengekspos keduanya.
