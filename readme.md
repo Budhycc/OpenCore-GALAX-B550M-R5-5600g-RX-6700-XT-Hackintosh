@@ -22,7 +22,7 @@ Konfigurasi OpenCore `1.0.8` untuk menjalankan **macOS Sequoia 15.8.5 (`24H350`)
 | :--- | :--- | :--- | :--- |
 | **CPU** | AMD Ryzen 5 5600G (6-Core / 12-Thread, Family `19h`, `3,9 GHz` base) | Berjalan Normal | `ProvideCurrentCpuInfo = True`, `ProcessorType = 1537`, `acpi-cpu-frequency = 3900000000` (`3,9 GHz`), `revcpuname = AMD Ryzen 5 5600G` |
 | **Motherboard** | GALAX B550M (BIOS `5.17`) | Berjalan Normal | `ExposeSensitiveData = 14` (`0x0E`) untuk info board di AMD Power Tool; **Sleep tidak diuji** |
-| **GPU Diskret** | AMD Radeon RX 6700 XT (12 GB) | Akselerasi Penuh | `NootRX.kext v1.0.0`, `SMCRadeonSensors.kext v2.4.0`, `ResizeAppleGpuBars = -1` |
+| **GPU Diskret** | AMD Radeon RX 6700 XT (12 GB) | Akselerasi Penuh | `NootRX.kext v1.0.0`, `SMCRadeonSensors.kext v2.4.0`, `ResizeAppleGpuBars = 0`, `ResizeGpuBars = -1` (support Above 4G & ReBAR/SAM ON) |
 | **iGPU** | AMD Radeon Graphics (Cezanne) | Dinonaktifkan di macOS | Tidak digunakan sebagai display utama |
 | **Audio Onboard** | Realtek ALC662 (`AZAL` → `HDEF`) | Berjalan Normal | `AppleALC.kext v1.9.8` + `alcid=11` + ACPI patch `AZAL -> HDEF` (*Built-in Output/Digital Output/Mic/Line Input* + HDMI audio) |
 | **Wi-Fi** | Intel Dual Band Wireless-AC 7265 (`8087:0A2A` combo) | Berjalan Normal | `AirportItlwm.kext v2.4.0` (`MinKernel 24.2.0` – `MaxKernel 24.99.99`) + `itlwm_cc=ID` |
@@ -123,10 +123,10 @@ Untuk menjaga repository tetap aman, mudah di-debug, dan bersih dari serial SMBI
 
 ### Pengaturan Inti yang Disamakan di Keduanya
 - **ACPI Patches (`Enabled = True`):** `HPET _STA to XSTA`, `HPET _CRS to XCRS`, `PIC IRQ 2`, `TMR IRQ 0`, `RTC0 IRQ 8`, dan `Rename AZAL to HDEF`.
-- **Booter Quirks:** `EnableWriteUnprotector = True`, `DevirtualiseMmio = False`, `RebuildAppleMemoryMap = False`, `SetupVirtualMap = False`, `SyncRuntimePermissions = False`, `ResizeAppleGpuBars = -1`.
+- **Booter Quirks:** `EnableWriteUnprotector = True`, `DevirtualiseMmio = False`, `RebuildAppleMemoryMap = False`, `SetupVirtualMap = False`, `SyncRuntimePermissions = False`, **`ResizeAppleGpuBars = 0`** *(support Above 4G Decoding + ReBAR/SAM ON di BIOS; `UEFI -> Quirks -> ResizeGpuBars = -1`)* .
 - **Kernel Quirks:** `DummyPowerManagement = True`, `ExtendBTFeatureFlags = True`, `PanicNoKextDump = True`, `PowerTimeoutKernelPanic = True`, `ProvideCurrentCpuInfo = True`, `ThirdPartyDrives = True`, `XhciPortLimit = False`.
 - **Security:** `AllowSetDefault = True`, `ExposeSensitiveData = 14` (`0x0E`), `SecureBootModel = Disabled`, `Vault = Optional`.
-- **NVRAM (`4D1FDA02-...` & `7C436110-...`):** `acpi-cpu-frequency = 3900000000` (tidak masuk `NVRAM -> Delete` agar tersimpan persisten), `revcpuname = AMD Ryzen 5 5600G`, `EnableTRIM = <01000000>`, `npci=0x3000`, `alcid=11`, `revcpu=1`, `itlwm_cc=ID`, `csr-active-config = <00000000>`, `prev-lang:kbd = en-US:0`.
+- **NVRAM (`4D1FDA02-...` & `7C436110-...`):** `acpi-cpu-frequency = 3900000000` (tidak masuk `NVRAM -> Delete` agar tersimpan persisten), `revcpuname = AMD Ryzen 5 5600G`, `EnableTRIM = <01000000>`, `alcid=11`, `revcpu=1`, `itlwm_cc=ID`, `csr-active-config = <00000000>`, `prev-lang:kbd = en-US:0` *(`npci=0x3000` dihapus agar tidak bentrok dengan `Above 4G Decoding = Enabled`)* .
 
 ---
 
